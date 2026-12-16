@@ -20,7 +20,7 @@ logging.basicConfig(
 DEFAULT_CLEAR_PATH = "clear_path"
 
 KEY = b"dbcdcfghijklmaop"
-PASSWORD = "goormthon"
+PASSWORD = os.getenv("APK_KEYSTORE_PASSWORD", "")
 
 CODE_PATH = "./smali-decrypted/"
 KEYSTORE_PATH = CODE_PATH + "dev.keystore"
@@ -173,10 +173,11 @@ def del_file(file: str):
         logging.debug(f"삭제 건너뜀 : {f} 파일을 찾을 수 없습니다.")
 
 
-def win_call(commands: List[str]):
+def win_call(commands: List[str], *, env=None):
     try:
         result = subprocess.run(
             commands,
+            env=env,
             creationflags=subprocess.CREATE_NO_WINDOW,
             capture_output=True,
             check=True,
@@ -316,8 +317,8 @@ def compile_dex_to_apk(dir: str, apk: str):
 @clear_path
 def create_keystore(password: str, keystore_clear_path: str):
     win_call(["keytool", "-genkey", "-v", "-keystore", keystore_clear_path, "-alias", "dev",
-          "-keyalg", "RSA", "-keysize", "2048", "-storepass", password, "-keypass", password,
-          "-dname", "CN=Unknown, OU=Unknown, O=Unknown, L=Unknown, ST=Unknown, C=Unknown"])
+          "-keyalg", "RSA", "-keysize", "2048", "-storepass:env", "APK_KEYSTORE_PASSWORD", "-keypass:env", "APK_KEYSTORE_PASSWORD",
+          "-dname", "CN=Unknown, OU=Unknown, O=Unknown, L=Unknown, ST=Unknown, C=Unknown"], env={**os.environ, "APK_KEYSTORE_PASSWORD": password})
     logging.info(f"KEYSTORE 생성 완료 : {keystore_clear_path}")
     return keystore_clear_path
 
@@ -325,8 +326,8 @@ def create_keystore(password: str, keystore_clear_path: str):
 # apk 서명
 @clear_path
 def sign_apk(keystore: str, password: str, compiled_apk: str, signed_apk_clear_path: str):
-    win_call(["jarsigner", "-keystore", keystore, "-storepass", password,
-              "-signedjar", signed_apk_clear_path, compiled_apk, "dev"])
+    win_call(["jarsigner", "-keystore", keystore, "-storepass:env", "APK_KEYSTORE_PASSWORD",
+              "-signedjar", signed_apk_clear_path, compiled_apk, "dev"], env={**os.environ, "APK_KEYSTORE_PASSWORD": password})
     logging.info(f"APK 서명 완료 : keystore : {keystore}, before apk : {compiled_apk}, signed apk : {signed_apk_clear_path}")
     return signed_apk_clear_path
 
@@ -435,14 +436,14 @@ def run_apk_jobs(sc: Config):
         logging.info(f"DEX 생성 완료 : {bypass_crypted_dex} 생성을 완료했습니다.")
 
 
-def compile_sign_apk(keystore, dir: str, base_dir: Path, apk: str):
+def compile_sign_apk(keystore, dir: str, base_dir: Path, apk: str, password: str = PASSWORD):
     compile_apk_path = base_dir / Path(secrets.token_hex(4) + apk)
     logging.info(f"APK 컴파일 시작 : {dir} 프로젝트를 APK 컴파일을 시작했습니다.")
     compiled_apk = compile_dex_to_apk(dir, str(compile_apk_path))
     logging.info(f"파일 생성 완료 : {compiled_apk}를 임시 생성했습니다.")
 
     signed_apk = base_dir / apk
-    sign_apk(keystore, PASSWORD, compiled_apk, signed_apk_clear_path=str(signed_apk))
+    sign_apk(keystore, password, compiled_apk, signed_apk_clear_path=str(signed_apk))
 
     del_file(compiled_apk)
     logging.info(f"파일 삭제 완료 : 임시 생성 된 {compiled_apk}를 삭제하였습니다.")
@@ -455,6 +456,9 @@ def run_apk_pipeline(sample_apk: str = SAMPLE_APK, nested_apk: str = NESTED_APK,
     예외는 그대로 상위로 올리고, 성공 시 keystore 경로를 반환.
     """
     # sample.apk 현재 디렉터리로 복사
+    if not password:
+        raise ValueError("APK_KEYSTORE_PASSWORD 환경변수를 설정해 주세요.")
+
     shutil.copy2(Path(sample_apk), Path(CODE_PATH) / sample_apk)
 
     sc = Config(sample_apk)
@@ -487,7 +491,7 @@ def run_apk_pipeline(sample_apk: str = SAMPLE_APK, nested_apk: str = NESTED_APK,
     run_apk_jobs(nest_sc)
     
     for dir, apk in nest_sc.get_dir_apk_list():
-        compile_sign_apk(keystore, dir, nest_sc.base_dir, apk)
+        compile_sign_apk(keystore, dir, nest_sc.base_dir, apk, password=password)
         d = None
 
         #   b. 우회 유무, 암복호화 상태 맞춰서 원래 있던 디렉터리의 assets 디렉터리로 이동
@@ -509,7 +513,7 @@ def run_apk_pipeline(sample_apk: str = SAMPLE_APK, nested_apk: str = NESTED_APK,
     # 10. 전체 수정된 디렉터리를 apk 컴파일, 키 제작, 서명
     #   a. sample_decrypted, sample_bypass_decrypted, sample_bypass_crypted
     for dir, apk in sc.get_dir_apk_list():
-        compile_sign_apk(keystore, dir, sc.base_dir, apk)
+        compile_sign_apk(keystore, dir, sc.base_dir, apk, password=password)
 
     logging.info("APK 파이프라인 전체 완료")
     return keystore

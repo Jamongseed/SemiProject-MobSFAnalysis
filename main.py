@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import os
 import sys
+from getpass import getpass
 import subprocess
 import shutil
 from pathlib import Path
 
-from mobsf_api import http, upload_apk_with_filename
+from mobsf_api import MOBSF_KEY, http, upload_apk_with_filename
 from family_malware1 import run_vt_report
 
 BASE_DIR = Path(__file__).parent
 
 # MobSF 서버는 고정
 SERVER = "http://127.0.0.1:8000"
-DEFAULT_APIKEY = "4a592aa733bc68bca8ebae4bc9f005afe4b4c4bc9e569b84a8ded338319cd446"          # 필요하면 여기다 API 키를 박아두고, 입력 없이 쓰면 됨
 DEFAULT_OUTDIR = "output"
 
 FRIDA_HOST = "192.168.56.101:27042"
@@ -182,7 +183,6 @@ def run_dynamic_analysis(apk_path: Path, apikey: str):
         sys.executable,
         str(dyn_driver),
         "--server", server,
-        "--apikey", apikey,
         "--device", device,
         "--apk", str(apk_path),
         "--scenario", str(scenario),
@@ -206,7 +206,7 @@ def run_dynamic_analysis(apk_path: Path, apikey: str):
     print(" ", " ".join(cmd))
 
     try:
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, env={**os.environ, "MOBSF_API_KEY": apikey})
         print("\n[DYNC] 동적 분석이 정상 종료되었습니다.")
     except subprocess.CalledProcessError as e:
         print(f"\n[DYNC] 동적 분석 실행 중 오류 발생: {e}")
@@ -230,10 +230,10 @@ def main():
 
     # 서버는 고정, API 키만 입력
     print(f"MobSF 서버 URL: {SERVER} (고정)")
-    apikey = input("MobSF API KEY (엔터 시 DEFAULT_APIKEY 사용): ").strip() or DEFAULT_APIKEY
+    apikey = MOBSF_KEY or getpass("MobSF API 키 입력 (화면에 표시되지 않습니다) ").strip()
 
     if not apikey:
-        print("API KEY가 필요합니다. main.py 상단의 DEFAULT_APIKEY를 채우거나, 여기서 입력하세요.")
+        print("MOBSF_API_KEY 환경변수를 설정하거나 키를 입력해 주세요.")
         sys.exit(1)
 
     # 2) 정적/동적 선택

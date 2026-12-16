@@ -2,6 +2,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import os
 import time
 from pathlib import Path
 from typing import Optional
@@ -9,7 +10,7 @@ import requests
 
 # ▶ 공통 기본값 (원하면 .env / 환경변수로 빼도 됨)
 MOBSF_URL = "http://127.0.0.1:8000"
-MOBSF_KEY = "8627ee69f5b9839624697459793d105754c939b0cba5ce31370fa2ea4c85d3e8"
+MOBSF_KEY = os.getenv("MOBSF_API_KEY", "").strip()
 
 def ts():
     return time.strftime("[%H:%M:%S]")
@@ -25,6 +26,9 @@ def http(
     """
     MobSF와 HTTP 통신. dynamic_driver / static 분석에서 공통 사용.
     """
+    if not apikey:
+        raise ValueError("MOBSF_API_KEY 환경변수를 설정해 주세요.")
+
     url = f"{server.rstrip('/')}{path}"
     headers = kw.pop("headers", {})
     headers["Authorization"] = apikey

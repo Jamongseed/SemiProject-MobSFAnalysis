@@ -4,6 +4,16 @@ Android 악성 APK를 대상으로 정적 분석, 동적 분석, DEX 복호화/�
 
 본 프로젝트는 MobSF API, ADB, Frida, apktool/smali/baksmali, VirusTotal API를 연계하여 APK 분석 과정을 자동화합니다. 분석 대상 APK를 입력하면 정적 분석에서는 APK 복호화/재패키징 후 MobSF PDF 보고서를 생성하고, 동적 분석에서는 에뮬레이터/디바이스에서 시나리오 기반 UI 조작과 Frida 우회 스크립트를 함께 실행합니다.
 
+## 인증정보 설정
+
+실행 전에 필요한 값만 운영체제나 IDE의 환경변수로 설정해 주세요. Python 스크립트는 `.env` 파일을 자동으로 읽지 않습니다.
+
+- `MOBSF_API_KEY` — MobSF 인증에 사용합니다. 메인 프로그램에서는 변수가 비어 있으면 화면에 표시되지 않는 입력창에서 키를 받습니다.
+- `VT_API_KEY` — VirusTotal 조회에 사용합니다.
+- `APK_KEYSTORE_PASSWORD` — 로컬 서명용 키 저장소에 사용합니다.
+
+`.env.example`은 변수명만 적은 예시입니다. 실제 값과 키 저장소는 Git에 추가하지 마세요.
+
 ## Overview
 
 - MobSF API 기반 APK 업로드, 스캔, PDF 리포트 다운로드
@@ -283,7 +293,6 @@ python static_analysis.py
 ```bash
 python mobsf_dynamic_driver.py \
   --server http://127.0.0.1:8000 \
-  --apikey <MOBSF_API_KEY> \
   --device 127.0.0.1:5555 \
   --apk sample.apk \
   --scenario scenario_sample.yaml \

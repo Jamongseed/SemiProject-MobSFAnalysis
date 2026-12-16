@@ -356,7 +356,7 @@ def frida_spawn(host, package, script, log_path=None):
 def main():
     ap = argparse.ArgumentParser(description="MobSF dynamic driver with install+main scenarios")
     ap.add_argument("--server", required=True)
-    ap.add_argument("--apikey", required=True)
+    ap.add_argument("--apikey", default=os.getenv("MOBSF_API_KEY", "").strip())
     ap.add_argument("--device", required=True)
     ap.add_argument("--apk", required=True)
     ap.add_argument("--scenario", required=True, help="메인 시나리오 YAML/JSON")
@@ -377,6 +377,8 @@ def main():
     # Misc
     ap.add_argument("--clear-data", action="store_true")
     args = ap.parse_args()
+    if not args.apikey:
+        ap.error("MOBSF_API_KEY 환경변수를 설정해 주세요.")
 
     server, apikey, device = args.server, args.apikey, args.device
     apk_path = str(pathlib.Path(args.apk).resolve())
