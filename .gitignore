@@ -2,3 +2,13 @@
 sample*
 pgs*
 *.dex
+
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.keystore
+*.jks
+*.p12
+*.pfx

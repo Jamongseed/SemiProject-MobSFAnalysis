@@ -20,7 +20,7 @@ logging.basicConfig(
 DEFAULT_CLEAR_PATH = "clear_path"
 
 KEY = b"dbcdcfghijklmaop"
-PASSWORD = "goormthon"
+PASSWORD = os.getenv("APK_KEYSTORE_PASSWORD", "")
 KEYSTORE = "dev.keystore"
 
 APKTOOL_JAR = "apktool.jar"
@@ -175,10 +175,11 @@ def del_file(file: str):
         logging.debug(f"{f} 파일을 찾을 수 없습니다.")
 
 
-def win_call(commands: List[str]):
+def win_call(commands: List[str], *, env=None):
     try:
         result = subprocess.run(
             commands,
+            env=env,
             creationflags=subprocess.CREATE_NO_WINDOW,
             capture_output=True,
             check=True,
@@ -308,16 +309,16 @@ def compile_dex_to_apk(dir, apk):
 @clear_path
 def create_keystore(password: str, keystore_clear_path: str):
     win_call(["keytool", "-genkey", "-v", "-keystore", keystore_clear_path, "-alias", "dev",
-          "-keyalg", "RSA", "-keysize", "2048", "-storepass", password, "-keypass", password,
-          "-dname", "CN=Unknown, OU=Unknown, O=Unknown, L=Unknown, ST=Unknown, C=Unknown"])
+          "-keyalg", "RSA", "-keysize", "2048", "-storepass:env", "APK_KEYSTORE_PASSWORD", "-keypass:env", "APK_KEYSTORE_PASSWORD",
+          "-dname", "CN=Unknown, OU=Unknown, O=Unknown, L=Unknown, ST=Unknown, C=Unknown"], env={**os.environ, "APK_KEYSTORE_PASSWORD": password})
     return keystore_clear_path
 
 
 # apk 서명
 @clear_path
 def sign_apk(keystore, password, compiled_apk, signed_apk_clear_path):
-    win_call(["jarsigner", "-verbose", "-keystore", keystore, "-storepass", password,
-              "-signedjar", signed_apk_clear_path, compiled_apk, "dev"])
+    win_call(["jarsigner", "-verbose", "-keystore", keystore, "-storepass:env", "APK_KEYSTORE_PASSWORD",
+              "-signedjar", signed_apk_clear_path, compiled_apk, "dev"], env={**os.environ, "APK_KEYSTORE_PASSWORD": password})
     return signed_apk_clear_path
 
 
@@ -420,6 +421,9 @@ def compile_sign_apk(keystore, dir, apk):
     logging.info(f"{apk} 생성 완료")
 
 if __name__ == "__main__":
+    if not PASSWORD:
+        raise ValueError("APK_KEYSTORE_PASSWORD 환경변수를 설정해 주세요.")
+
     try:
         sc = Config("sample.apk")
         
